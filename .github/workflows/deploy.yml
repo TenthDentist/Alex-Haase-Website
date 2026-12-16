@@ -86,7 +86,7 @@ jobs:
           gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
           docker tag alexhaase-runtime:ci "${repository}:${RELEASE_SHA}"
           docker push "${repository}:${RELEASE_SHA}"
-          image="$(docker inspect --format='{{index .RepoDigests 0}}' "${repository}:${RELEASE_SHA}")"
+          image="$(docker inspect --format='{{range .RepoDigests}}{{println .}}{{end}}' "${repository}:${RELEASE_SHA}" | grep -F "${repository}@sha256:" | head -n 1 || true)"
           if [[ "${image}" != "${repository}@sha256:"* ]]; then
             echo "Expected digest reference for ${repository}, got: ${image}"
             exit 1
