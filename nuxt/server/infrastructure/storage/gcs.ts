@@ -149,9 +149,9 @@ export function createObjectStorage(config: AppConfig = loadConfig()): ObjectSto
       return file.createReadStream(range)
     },
     async createUploadSession({ key, origin }) {
+      // Uniform bucket-level access rejects predefinedAcl (e.g. private: true) with HTTP 400.
       const [uri] = await bucket.file(key).createResumableUpload({
         origin,
-        private: true,
         metadata: { contentType: 'application/octet-stream' },
       })
       if (config.storage.mode === 'emulator') return browserUploadUrl(uri, config.storage.publicEndpoint)

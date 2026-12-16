@@ -15,6 +15,7 @@ interface GcpStorageConfig {
 function statusOf(error: unknown): number | null {
   if (typeof error !== 'object' || error === null || !('code' in error)) return null
   const code = error.code
+  if (code === 404 || code === '404') return 404
   if (code === 6 || code === 409) return 409
   if (typeof code === 'number') return code
   return null
@@ -103,7 +104,7 @@ export function createGcsCredentialProvider(config: AppConfig): CredentialProvid
   async function grantFolderAccess(resource: string, email: string): Promise<void> {
     const member = `serviceAccount:${email}`
     const role = 'roles/storage.objectUser'
-    for (let attempt = 0; attempt < 2; attempt += 1) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
       const [policy] = await control.getIamPolicy({ resource })
       const bindings = [...(policy.bindings ?? [])]
       const existing = bindings.find(binding => binding.role === role)
@@ -120,7 +121,10 @@ export function createGcsCredentialProvider(config: AppConfig): CredentialProvid
         return
       }
       catch (error) {
-        if (attempt === 1 || statusOf(error) !== 409) throw error
+        const status = statusOf(error)
+        // Retry etag conflicts (409) and brief propagation lag for a brand-new service account (gRPC 3 / HTTP 400).
+        if (attempt === 4 || (status !== 409 && status !== 400 && status !== 3)) throw error
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)))
       }
     }
   }
@@ -164,12 +168,26 @@ export function createGcsCredentialProvider(config: AppConfig): CredentialProvid
       throw lastError instanceof Error ? lastError : new Error('HMAC creation failed.')
     },
     async revoke(externalId) {
+      const key = objects.hmacKey(externalId, { projectId: storageConfig.projectId })
       try {
-        await objects.hmacKey(externalId, { projectId: storageConfig.projectId }).delete()
+        await key.setMetadata({ state: 'INACTIVE' })
       }
       catch (error) {
         if (statusOf(error) === 404) return
         throw error
+      }
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        try {
+          await key.delete()
+          return
+        }
+        catch (error) {
+          const status = statusOf(error)
+          if (status === 404) return
+          if (status !== 400 && status !== 412) throw error
+          if (attempt === 3) throw error
+          await new Promise(resolve => setTimeout(resolve, 500 * attempt))
+        }
       }
     },
   }

@@ -63,6 +63,7 @@ describe('rclone config and service accounts', () => {
     expect(config).toContain('no_check_bucket = true')
     expect(config).toContain('remote = gcs:user-files/user-1')
     expect(config).toContain('endpoint = https://storage.googleapis.com')
+    expect(config).not.toMatch(/^(?:bucket_)?acl\s*=/m)
     expect(() => renderRcloneConfig({
       accessKeyId: 'GOOG1\nacl = public-read',
       secretAccessKey: 'secret',

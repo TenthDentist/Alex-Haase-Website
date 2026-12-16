@@ -44,6 +44,8 @@ async function openDatabase(config: AppConfig): Promise<DatabaseResources> {
     user: config.database.user,
     database: config.database.database,
     max: 3,
+    // Shared-core Cloud SQL can take several seconds to accept an IAM login.
+    connectionTimeoutMillis: 15_000,
   })
   return {
     db: drizzle(pool, { schema }),

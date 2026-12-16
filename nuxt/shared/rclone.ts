@@ -35,8 +35,7 @@ export function renderRcloneConfig(input: RcloneConfigInput): string {
     'endpoint = https://storage.googleapis.com',
     `region = ${input.region}`,
     `location_constraint = ${input.region}`,
-    'acl = private',
-    'bucket_acl = private',
+    // Omit acl/bucket_acl so rclone does not send X-Amz-Acl, which UBLA rejects with HTTP 400.
     'no_check_bucket = true',
     '',
     '[files]',
