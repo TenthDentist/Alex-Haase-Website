@@ -8,8 +8,8 @@ terraform {
     }
   }
 
-  # The bucket is created by this stack. The first init uses -backend=false.
-  # After apply, `tofu init -migrate-state` stores this state at prefix bootstrap.
+  # The bucket is created by this stack. For an initial local-state bootstrap,
+  # comment out this block, apply, then uncomment and run `tofu init -migrate-state`.
   backend "gcs" {
     bucket = "alex-haase-website-tfstate"
     prefix = "bootstrap"

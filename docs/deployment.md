@@ -65,11 +65,11 @@ Install OpenTofu 1.12 or 1.13, and a local `psql` client before the database gra
 
 ## Bootstrap
 
-From the repository root:
+Because `infra/bootstrap/versions.tf` declares the GCS backend for the state bucket this stack creates, temporarily comment out the `backend "gcs"` block before running the initial local-state plan and apply. From the repository root:
 
 ```bash
 cd infra/bootstrap
-tofu init -backend=false -input=false
+tofu init -input=false
 tofu plan -input=false -out=/tmp/alexhaase-bootstrap.tfplan
 ```
 
@@ -81,7 +81,7 @@ tofu apply /tmp/alexhaase-bootstrap.tfplan
 
 The first run can fail while APIs finish enabling. Run the same plan and apply again. Do not import or destroy resources to get past that.
 
-Copy the state into the new bucket. This asks for confirmation:
+Restore the `backend "gcs"` block in `infra/bootstrap/versions.tf`, then copy the state into the new bucket (this asks for confirmation):
 
 ```bash
 tofu init -migrate-state
