@@ -36,11 +36,7 @@ jobs:
         working-directory: infra/production
         env:
           TF_IN_AUTOMATION: "1"
-          TF_VAR_billing_account_id: ${{ vars.BILLING_ACCOUNT_ID }}
-          TF_VAR_budget_alert_email: ${{ vars.BUDGET_ALERT_EMAIL }}
         run: |
           set -euo pipefail
-          test -n "${TF_VAR_billing_account_id}"
-          test -n "${TF_VAR_budget_alert_email}"
           tofu init -input=false
           tofu apply -input=false -lock-timeout=10m -auto-approve

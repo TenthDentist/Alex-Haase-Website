@@ -30,36 +30,6 @@ variable "region" {
   }
 }
 
-variable "billing_account_id" {
-  type        = string
-  description = "Billing account that pays for alex-haase-website. Supplied locally or by GitHub Actions. Not a secret payload."
-
-  validation {
-    condition     = can(regex("^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$", var.billing_account_id))
-    error_message = "Billing account ids look like 012345-6789AB-CDEF01."
-  }
-}
-
-variable "budget_alert_email" {
-  type        = string
-  description = "Address that receives the project budget alerts."
-
-  validation {
-    condition     = can(regex("^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$", var.budget_alert_email))
-    error_message = "Budget alert email must be an email address."
-  }
-}
-
-variable "budget_amount_usd" {
-  type    = number
-  default = 25
-
-  validation {
-    condition     = var.budget_amount_usd >= 1 && var.budget_amount_usd <= 1000
-    error_message = "Keep the initial budget between 1 and 1000 USD."
-  }
-}
-
 variable "canonical_domain" {
   type        = string
   description = "Custom host used for BETTER_AUTH_URL (for example alex-haase.com). Leave empty for initial staging to use the deterministic Cloud Run URL."

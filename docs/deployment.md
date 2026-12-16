@@ -20,7 +20,6 @@ Production (`infra/production`) is the application:
 - Artifact Registry repository `app`
 - Cloud Run service `web` and job `migrate`
 - Runtime service account `web-runtime` and migration service account `db-migrate`
-- A $25 monthly budget with alerts at 50%, 80%, and 100% of actual spend
 - Cloud Storage data-access audit logs
 - Domain mapping only after `enable_domain_mapping` is set to true
 
@@ -28,7 +27,7 @@ User folders, user service accounts, and HMAC keys are created by the running ap
 
 ## Cost
 
-The earlier estimate was about $10–12 a month while idle, mostly the Cloud SQL instance, which does not scale to zero. Shared-core Cloud SQL has no SLA. The $25 budget sends email. It does not stop spending.
+The earlier estimate was about $10–12 a month while idle, mostly the Cloud SQL instance, which does not scale to zero. Shared-core Cloud SQL has no SLA. Budget alerts are managed directly on the GCP billing account rather than in OpenTofu; budgets send email and do not stop spending.
 
 Extra charges come from disk growth up to the 30 GB cap, backup storage, files kept by the 7-day soft delete (including overwritten objects), container images, logs, and egress. Audit logs are billed. Confirm current prices in the billing console before the first apply.
 
@@ -50,9 +49,7 @@ Stop if any of these are wrong:
 - The active account is not one you mean to use for this client project.
 - The project id is not `alex-haase-website`.
 - Billing is not enabled on that project.
-- You cannot act as a project owner. After the bucket policies are applied, object access is kept for project owners and removed for project editors and viewers.
-- The billing account currency is not USD. The budget is created in USD.
-- You cannot create a budget on that billing account. Costs Manager or Billing Account Administrator is enough.
+- You do not have sufficient project administration rights (`roles/owner` or `roles/admin`). Note that bucket policies grant object access to project owners and remove project editors and viewers.
 
 `gcloud auth login` does not give OpenTofu credentials. Set application default credentials and the quota project:
 
@@ -99,22 +96,6 @@ rm terraform.tfstate terraform.tfstate.backup
 
 If the bucket name is already taken, stop. The name is fixed in `infra/bootstrap/variables.tf`, `infra/bootstrap/versions.tf`, and `infra/production/versions.tf`. Those three have to change together, before any of this is applied.
 
-## Billing access for GitHub
-
-Your user can create the budget on the first apply. Later GitHub applies need their own access. Replace the billing account id. Do not look through other billing accounts in the process.
-
-```bash
-gcloud billing accounts add-iam-policy-binding BILLING_ACCOUNT_ID \
-  --member="serviceAccount:gha-plan@alex-haase-website.iam.gserviceaccount.com" \
-  --role="roles/billing.viewer"
-
-gcloud billing accounts add-iam-policy-binding BILLING_ACCOUNT_ID \
-  --member="serviceAccount:gha-apply@alex-haase-website.iam.gserviceaccount.com" \
-  --role="roles/billing.costsManager"
-```
-
-`roles/billing.costsManager` can edit budgets. It cannot change which project the account pays for.
-
 ## Auth secret
 
 Create version 1 before the production apply. The value never goes in git, state, or a GitHub secret. Cloud Run mounts version `1` until `auth_secret_version` changes.
@@ -133,12 +114,6 @@ From the repository root:
 
 ```bash
 cd infra/production
-cp local.auto.tfvars.example local.auto.tfvars
-```
-
-Edit `local.auto.tfvars` with the real billing account id and the alert address. The file is gitignored.
-
-```bash
 tofu init -input=false
 tofu plan -input=false
 ```
@@ -198,20 +173,12 @@ Maintenance is Sunday at 09:00 UTC. Backups start at 08:00 UTC and 7 are kept.
 
 ## GitHub
 
-Set variables on `TenthDentist/Alex-Haase-Website`. The workload identity value is the `workload_identity_provider` output from bootstrap.
+Set the repository variable on `TenthDentist/Alex-Haase-Website`. The workload identity value is the `workload_identity_provider` output from bootstrap.
 
 ```bash
 gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER \
   --repo TenthDentist/Alex-Haase-Website \
   --body "projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/github"
-
-gh variable set BILLING_ACCOUNT_ID \
-  --repo TenthDentist/Alex-Haase-Website \
-  --body "BILLING_ACCOUNT_ID"
-
-gh variable set BUDGET_ALERT_EMAIL \
-  --repo TenthDentist/Alex-Haase-Website \
-  --body "you@example.com"
 ```
 
 Do not create a service account key, and do not add the auth secret as a GitHub secret.
@@ -344,7 +311,7 @@ The GCP project and the GitHub repository stay with the client. Billing stays on
 
 Another owner operates OpenTofu with application default credentials and the same two roots. GitHub deploys and applies through workload identity, without a key file. If Daniel's user is removed, confirm another owner can read the state bucket, run the grants script, and dispatch the three workflows.
 
-If the repository moves to another GitHub owner, update `github_owner_id` and `github_repository` in the bootstrap stack and apply bootstrap before the next workflow run. The numeric repository id stays with the repo. If the GCP project moves to another billing account, review the budget and the two billing IAM bindings.
+If the repository moves to another GitHub owner, update `github_owner_id` and `github_repository` in the bootstrap stack and apply bootstrap before the next workflow run. The numeric repository id stays with the repo. If the GCP project moves to another billing account, review the billing account budget alerts.
 
 Buckets, Cloud SQL, the secret, the workload identity pool, and the Cloud Run service and job are marked so OpenTofu will not destroy them. Removing that protection is a code change, reviewed like any other.
 

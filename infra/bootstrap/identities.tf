@@ -139,7 +139,6 @@ locals {
     "roles/secretmanager.viewer",
     "roles/serviceusage.serviceUsageViewer",
     "roles/serviceusage.serviceUsageConsumer",
-    "roles/monitoring.viewer",
   ]
 
   apply_roles = [
@@ -148,7 +147,6 @@ locals {
     "roles/artifactregistry.admin",
     "roles/serviceusage.serviceUsageAdmin",
     "roles/resourcemanager.projectIamAdmin",
-    "roles/monitoring.notificationChannelEditor",
     "roles/iam.roleViewer",
   ]
 }

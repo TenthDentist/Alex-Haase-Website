@@ -22,9 +22,6 @@ resource "google_project_service" "required" {
     "run.googleapis.com",
     "sqladmin.googleapis.com",
     "artifactregistry.googleapis.com",
-    "billingbudgets.googleapis.com",
-    "cloudbilling.googleapis.com",
-    "monitoring.googleapis.com",
   ])
 
   project                    = var.project_id
