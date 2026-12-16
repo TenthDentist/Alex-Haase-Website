@@ -1,0 +1,6 @@
+---
+description: UI styling
+alwaysApply: true
+---
+
+Prefer Tailwind utilities and existing shadcn-vue components.
