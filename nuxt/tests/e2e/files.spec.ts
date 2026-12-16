@@ -144,9 +144,11 @@ test('pages a folder that does not fit on one test page', async ({ page, storage
     }
     const next = page.getByRole('button', { name: 'Next page' })
     if (await next.count() === 0) break
-    const before = await table.innerText()
+    const before = (await table.locator('tbody a').allTextContents()).map(text => text.trim())
+    const nextResponse = page.waitForResponse(response => response.url().includes('/api/files') && response.request().method() === 'GET' && response.ok())
     await next.click()
-    await expect(table).not.toHaveText(before)
+    await nextResponse
+    await expect(table.locator('tbody a')).not.toHaveText(before)
   }
   expect([...seen].sort()).toEqual(['one.txt', 'three.txt', 'two.txt'])
 })
@@ -201,9 +203,11 @@ test('reaches every folder and file by following storage page tokens', async ({ 
     }
     const next = page.getByRole('button', { name: 'Next page' })
     if (await next.count() === 0) break
-    const before = await table.innerText()
+    const before = (await table.locator('tbody a').allTextContents()).map(text => text.trim())
+    const nextResponse = page.waitForResponse(response => response.url().includes('/api/files') && response.request().method() === 'GET' && response.ok())
     await next.click()
-    await expect(table).not.toHaveText(before)
+    await nextResponse
+    await expect(table.locator('tbody a')).not.toHaveText(before)
   }
   expect([...seen].sort()).toEqual(['alpha/', 'beta/', 'gamma/', 'music/', 'n.txt', 'o.txt', 'p.txt'])
 })
