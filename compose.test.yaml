@@ -29,7 +29,9 @@ services:
     ports: !override
       - 127.0.0.1:4444:4443
 
+  # CI saves this tag after the browser tests. Deploy publishes that image.
   migrate:
+    image: alexhaase-runtime:ci
     build:
       context: ./nuxt
       target: runtime
@@ -52,9 +54,8 @@ services:
     volumes: !reset []
 
   app:
-    build:
-      context: ./nuxt
-      target: runtime
+    image: alexhaase-runtime:ci
+    build: !reset null
     environment:
       DEPLOYMENT_ENV: test
       ALLOW_UNRESTRICTED_SIGNUP: "true"

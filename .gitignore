@@ -1,2 +1,15 @@
 .DS_Store
 *.log
+
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*.auto.tfvars
+!*.auto.tfvars.example
+gha-creds-*.json

@@ -2,7 +2,7 @@
 
 Nuxt application for publishing site pages from Markdown and storing private files in object storage. Accounts, access rules, and credential records live in PostgreSQL. File bytes are uploaded directly to object storage and downloaded through the site after the current access rule is checked.
 
-This repository currently contains the local application, its production image, and the emulator-backed test stack. OpenTofu, Google Cloud provisioning, and GitHub Actions are not part of this pass.
+OpenTofu configuration, GitHub Actions, and the human-run provisioning steps are in `docs/deployment.md`. Nothing in this repository applies those changes on its own.
 
 ## Local stack
 

@@ -38,7 +38,7 @@ Reason: emulator CORS passed for the local ports, but the production bucket CORS
 
 ## Cloud smoke checks
 
-These are not executed. They belong to a later, separately authorized pass.
+These are not executed. Run them after the provisioning sequence in `docs/deployment.md`. The agent does not run them.
 
 - GitHub Actions can mint a short-lived token for the intended workload identity, and an unrelated workflow cannot.
 - The web service connects to Cloud SQL with IAM authentication and can read and write rows. The migration job can apply SQL. The web service cannot change schema.

@@ -1,0 +1,4 @@
+# Copy to local.auto.tfvars. That file is gitignored.
+# GitHub Actions passes the same two values as TF_VAR_* repository variables.
+billing_account_id = "000000-000000-000000"
+budget_alert_email = "you@example.com"

@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, types, and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nuxt/package-lock.json
+      - name: Install npm 11
+        run: npm install -g npm@11.19.0
+      - name: Install dependencies
+        working-directory: nuxt
+        run: npm ci
+      - name: Lint
+        working-directory: nuxt
+        run: npm run lint
+      - name: Typecheck
+        working-directory: nuxt
+        run: npm run typecheck
+      - name: Unit tests
+        working-directory: nuxt
+        run: npm run test:unit
+
+  e2e:
+    name: Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nuxt/package-lock.json
+      - name: Install npm 11
+        run: npm install -g npm@11.19.0
+      - name: Install dependencies
+        working-directory: nuxt
+        run: npm ci
+      - name: Install Chromium
+        working-directory: nuxt
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        working-directory: nuxt
+        run: npm run test:e2e
+      - name: Save the tested runtime image
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save --output /tmp/runtime-image.tar alexhaase-runtime:ci
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: runtime-image
+          path: /tmp/runtime-image.tar
+          retention-days: 3
+          if-no-files-found: error
+      - name: Publish failure traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            nuxt/playwright-report
+            nuxt/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Stop the test stack
+        if: always()
+        run: docker compose -p alexhaase-test -f compose.yaml -f compose.test.yaml down --volumes --remove-orphans
+
+  tofu:
+    name: OpenTofu
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.11
+          tofu_wrapper: false
+      - name: Format
+        run: tofu fmt -check -recursive -diff
+      - name: Validate bootstrap
+        working-directory: infra/bootstrap
+        run: |
+          tofu init -backend=false -input=false
+          tofu validate
+      - name: Validate production
+        working-directory: infra/production
+        run: |
+          tofu init -backend=false -input=false
+          tofu validate
