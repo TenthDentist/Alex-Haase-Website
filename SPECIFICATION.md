@@ -25,12 +25,12 @@
 
 ## 1. Product context and goals
 
-Build a small, content-managed website for Alex Haase that also acts as a personal file hosting, synchronization and publishing system. The application is intended particularly for music and audio-related work. Users should be able to upload and organize recordings, documents and other files, edit text files in a browser, and selectively publish files at stable, username-based URLs. They should also be able to synchronize their own files from their computers using rclone without going through the website for every transfer.
+Build a small, content-managed website for Alex Haase that also acts as a personal file hosting, synchronization and publishing system. The application is intended particularly for music and audio-related work. Users should be able to upload and organize recordings, documents and other files, and selectively publish files at stable, username-based URLs. They should also be able to synchronize their own files from their computers using rclone without going through the website for every transfer.
 
 The site has two distinct content systems:
 
-- **Website content:** Markdown committed to GitHub by the client, processed by Nuxt Content, and deployed with the application. This should let the client manage the site's text without a custom CMS.
-- **User files:** Private object storage, with a dedicated directory for each user. Users control who can read their files through the website; only the owner may write to their own files. External rclone credentials give the owner direct read/write access to their own storage directory.
+- **Website content:** Markdown committed to GitHub by the client, processed by Nuxt Content, and deployed with the application. All website content editing happens in repository Markdown; there is no in-application CMS or file-content editor.
+- **User files:** Private object storage, with a dedicated directory for each user. Users control who can read their files through the website; only the owner may write to their own files. External rclone credentials give the owner direct read/write access to their own storage directory. Users edit files with their own local tools and upload or synchronize replacements as needed; the website does not provide file-content editing.
 
 Initially there are just two trusted users, Alex and Daniel. Nevertheless, the data model, account lifecycle and file isolation must support additional users without infrastructure changes. This is a deliberately modest V1: favor straightforward code, standard tools, default styling, low idle costs and portability of the application over elaborate infrastructure or speculative features.
 
@@ -290,11 +290,11 @@ Implement the read-only sharing model and a simple access-rule management UI in 
 
 ## 11. File operations, direct uploads and API design
 
-Provide a simple authenticated file browser: navigate directories, list files, upload one or multiple files, open/download files, edit text, save, rename/move, delete, manage visibility rules and external rclone credentials. Show appropriate errors and upload progress; keep visual design basic. Shared/public file access uses the same authorization model as the public file routes. No custom media player or rich media processing is needed.
+Provide a simple authenticated file browser: navigate directories, list files, upload one or multiple files, open/download files, rename/move, delete, manage visibility rules and external rclone credentials. Show appropriate errors and upload progress; keep visual design basic. Shared/public file access uses the same authorization model as the public file routes. No in-browser file editor, custom media player or rich media processing is needed.
 
 ### 11.1 All uploads go directly to object storage
 
-**One upload pipeline for every file, including text editor saves.** Nuxt authorizes and initializes uploads but does not proxy file bytes. This avoids default Cloud Run HTTP/1 request size limitations and allows large audio files. Use GCS server-initiated resumable upload sessions (a session URI is a bearer capability, not necessarily a signed URL). The client sends `PUT` requests to the session URI and supports resumable/chunked transfers and retries as appropriate. One session per file, with a batch initialization endpoint supporting multiple selected files. An existing object path can be replaced with the same pipeline. There is no separate multipart upload endpoint, no Nuxt file-body PUT endpoint, and no required upload-completion DB record/API in V1.
+**One upload pipeline for every file, including replacement uploads.** Nuxt authorizes and initializes uploads but does not proxy file bytes. This avoids default Cloud Run HTTP/1 request size limitations and allows large audio files. Use GCS server-initiated resumable upload sessions (a session URI is a bearer capability, not necessarily a signed URL). The client sends `PUT` requests to the session URI and supports resumable/chunked transfers and retries as appropriate. One session per file, with a batch initialization endpoint supporting multiple selected files. An existing object path can be replaced with the same pipeline. There is no separate multipart upload endpoint, no Nuxt file-body PUT endpoint, and no required upload-completion DB record/API in V1.
 
 Suggested `POST /api/files/upload-sessions` request: a list of relative paths and metadata (size, content type); response: corresponding upload session descriptors. Validate all input and ownership; construct the storage key from the session's user ID, never a client-selected owner. Authorize only the requested object. Use HTTPS in production, bounded batches/parallelism, and avoid logging or persisting sensitive session URIs. Session URIs may remain usable until expiry/cancellation; treat them as secrets and document this behavior. Do not expose general storage credentials to the browser.
 
@@ -305,8 +305,7 @@ Configure and test CORS and actual browser upload behavior, including the correc
 | Method and route | Purpose |
 | --- | --- |
 | `GET /api/files` | List own files/directories (or authorized listing where supported) |
-| `GET /api/files/[...path]` | Read own file through normal permission checks |
-| `POST /api/files/upload-sessions` | Initialize one or many direct uploads, including editor saves |
+| `POST /api/files/upload-sessions` | Initialize one or many direct uploads, including replacements |
 | `DELETE /api/files/[...path]` | Delete own file |
 | `POST /api/files/move` | Rename/move own file (copy/delete as appropriate) |
 | `GET /api/access-rules` | List own rules |
@@ -318,13 +317,13 @@ Configure and test CORS and actual browser upload behavior, including the correc
 | `DELETE /api/credentials/:id` | Revoke own credential |
 | `GET /u/:username/[...path]` | Stable authorized user-file URL, including anonymous public access |
 
-Reuse file-serving logic rather than duplicating it across API and public paths. Use consistent validated DTOs and appropriate HTTP errors. A missing/unauthorized non-owner file may return 404 to avoid disclosing existence. Do not return private listings or raw GCS URLs. If HEAD is supported, apply the same access and response policies. Keep all permission checks server-side, including those for state-changing requests; protect authenticated mutation endpoints against cross-origin abuse.
+Use the canonical username-based file URL for all file reads, including the owner's authenticated reads; a separate file-content GET API is unnecessary. Do not add file editing or save endpoints. Use consistent validated DTOs and appropriate HTTP errors. A missing/unauthorized non-owner file may return 404 to avoid disclosing existence. Do not return private listings or raw GCS URLs. If HEAD is supported, apply the same access and response policies. Keep all permission checks server-side, including those for state-changing requests; protect authenticated mutation endpoints against cross-origin abuse.
 
 ## 12. File serving, native playback and caching
 
 Unlike uploads, **all website file downloads and reads are streamed through Nuxt**, not via signed GET URLs. Signed GET URLs could remain usable after a file becomes private. Every request must resolve the user/path and evaluate the current PostgreSQL access rule before retrieving the object. Permission changes apply to subsequent requests; they cannot undo bytes already downloaded or interrupt all existing streams.
 
-Return the actual file at `/u/:username/<relative-path>` rather than a custom media viewer page. The browser can natively display images, plain text and supported audio/video codecs. The file browser can simply link to this URL. The separate text editor is for editing, not rendering rich content. Do not implement audio/video players, waveforms, transcoding, HLS, thumbnails or media jobs.
+Return the actual file at `/u/:username/<relative-path>` rather than a custom media viewer page. The browser can natively display images, plain text and supported audio/video codecs. The file browser can simply link to this URL. The website provides file management and native browser viewing, not file-content editing. Uploaded text and Markdown files are served as plain text, not treated as website content. Do not implement audio/video players, waveforms, transcoding, HLS, thumbnails or media jobs.
 
 ### 12.1 Streaming and byte ranges
 
@@ -516,7 +515,6 @@ Use the following as an acceptance matrix rather than a required test-file layou
 | Content | Repository Markdown displayed correctly by Nuxt Content in the production build |
 | File browser | Navigation, listing, empty state/directories, correct object metadata, isolation of listings |
 | Direct uploads | Single and multiple files, large/chunked transfers where supported, overwrite, failure/retry, actual bytes in storage, no file body sent to Nuxt |
-| File editor | Read text, edit, save via same direct-upload pipeline, persisted result |
 | File management | Move/rename, deletion, missing files, invalid paths, denied cross-user writes |
 | Default access | Private by default, owner reads, anonymous denial |
 | Public access | Public path readable anonymously, more specific private override, public exact-file exception |
@@ -553,6 +551,7 @@ Keep scope lean. Do not add the following unless a serious requirement blocker i
 - Load balancer, Firebase Hosting, CDN, signed GET URLs, or caching of user files.
 - Custom storage monitoring, quotas, usage dashboards or custom storage billing alerts. The ordinary project budget and native audit logs are required.
 - File locks, sophisticated concurrency control, file-version tracking in PostgreSQL, object-event indexing, or filesystem mirroring into the database.
+- In-browser file-content editors, text editing/save APIs, custom CMS or browser-based website content authoring. Website content is edited in committed Markdown; user files are modified externally and uploaded or synchronized.
 - Custom media players/viewers, audio waveforms, thumbnails, transcoding or other media-processing pipeline.
 - Email verification/delivery, additional auth providers, app administrator roles, group permissions, cross-user write access, or direct IAM access to another user's shared files.
 - Arbitrary glob/regex permission matching, rule-order UI, DB triggers for the shared-reader invariant, or a complex policy engine.
