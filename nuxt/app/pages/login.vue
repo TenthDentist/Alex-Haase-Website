@@ -38,29 +38,34 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <section class="mx-auto max-w-md px-6 py-10">
-    <Card>
+  <section class="mx-auto max-w-md px-6 py-14">
+    <Card class="shadow-xs">
       <CardHeader>
-        <CardTitle>Log in</CardTitle>
-        <CardDescription>Use the email and password for your account.</CardDescription>
+        <CardTitle class="text-xl">
+          Log in
+        </CardTitle>
+        <CardDescription>
+          Sign in to manage your files, access rules, and rclone credentials.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form class="grid gap-4" @submit.prevent="submit">
           <div class="grid gap-2">
             <Label for="email">Email</Label>
-            <Input id="email" v-model="email" type="email" autocomplete="email" required />
+            <Input id="email" v-model="email" type="email" autocomplete="email" placeholder="you@example.com" required />
           </div>
           <div class="grid gap-2">
             <Label for="password">Password</Label>
-            <Input id="password" v-model="password" type="password" autocomplete="current-password" required />
+            <Input id="password" v-model="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
           </div>
-          <Button type="submit" :disabled="pending">
+          <Button type="submit" class="w-full" :disabled="pending">
             {{ pending ? 'Signing in…' : 'Log in' }}
           </Button>
         </form>
       </CardContent>
-      <CardFooter>
-        <NuxtLink to="/register" class="text-sm underline">
+      <CardFooter class="justify-between text-sm text-muted-foreground">
+        <span>Need an account?</span>
+        <NuxtLink to="/register" class="font-medium text-foreground underline underline-offset-4">
           Create an account
         </NuxtLink>
       </CardFooter>
