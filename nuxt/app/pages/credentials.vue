@@ -77,6 +77,11 @@ await load()
       <p class="text-sm text-muted-foreground">
         A downloaded rclone config is shown once. The secret is not stored here. The folder alias in the config is only a shortcut; storage permissions decide what the key can reach.
       </p>
+      <p class="text-sm text-muted-foreground">
+        Requires an up-to-date version of rclone (v1.67 or newer, installed from
+        <a href="https://rclone.org/downloads/" target="_blank" rel="noopener noreferrer" class="underline">rclone.org</a>
+        or Homebrew rather than older Linux distribution packages, which send legacy ACL headers that Cloud Storage rejects).
+      </p>
     </div>
 
     <Alert v-if="!available">
