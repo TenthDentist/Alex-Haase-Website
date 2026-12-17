@@ -82,6 +82,9 @@ await load()
         <a href="https://rclone.org/downloads/" target="_blank" rel="noopener noreferrer" class="underline">rclone.org</a>
         or Homebrew rather than older Linux distribution packages, which send legacy ACL headers that Cloud Storage rejects).
       </p>
+      <p class="text-sm text-muted-foreground">
+        If your folder is completely empty, listing commands such as <code>rclone lsf files:</code> may return <code>403 AccessDenied</code> until at least one file has been uploaded through the website or with <code>rclone copy</code>.
+      </p>
     </div>
 
     <Alert v-if="!available">
